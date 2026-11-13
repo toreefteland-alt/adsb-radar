@@ -30,6 +30,8 @@ It runs on your own PC, reads the aircraft list from your receiver and shows it 
 - Internet access for the one-time setup (about 20 MB) and for photos, routes and the optional web services.
 
 ### Quick start
+**On Windows? See the step-by-step [Windows guide](WINDOWS.md)** (USB driver, receiver program, one-click installer `install-windows.bat`).
+
 1. Copy `config.example.json` to `config.json` and edit it (see the table below). At minimum set `receiver_url`.
 2. Run the one-time setup, which downloads the map, an aircraft registry and (optionally) your airport's runways:
    ```
@@ -109,6 +111,8 @@ Den kjører på din egen PC, henter flylisten fra mottakeren og viser den på en
 - Internett til engangsoppsettet (ca. 20 MB) og til bilder, ruter og de valgfrie nettjenestene.
 
 ### Kom i gang
+**Bruker du Windows? Se [Windows-guiden](WINDOWS.md)** (USB-driver, mottakerprogram og installasjonshjelpen `install-windows.bat`).
+
 1. Kopier `config.example.json` til `config.json` og rediger den (se tabellen under). Sett som et minimum `receiver_url`, og `"language": "no"` for norsk.
 2. Kjør engangsoppsettet. Det laster ned kart, flyregister og (valgfritt) rullebanene til flyplassen din:
    ```
