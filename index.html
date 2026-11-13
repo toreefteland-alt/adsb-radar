@@ -353,7 +353,7 @@ function renderPanels() {
 
   const rows = [...state.aircraft, ...external().map(e => ({ ...e, ext: true, level: "amber" }))].sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9));
   $("list").innerHTML = rows.map(a => `<tr data-hex="${esc(a.hex)}" class="${a.level || ""} ${a.ext ? "ext" : ""} ${a.km == null ? "nopos" : ""} ${a.hex === selected ? "sel" : ""}">
-    <td>${esc(a.flight || a.hex)}${a.ext ? ' <small title="${T("Fra nettjeneste, ikke fra antennen din")}" style="color:var(--violet)">${T("nett")}</small>' : ""}</td><td>${esc(a.typecode || "?")}</td>
+    <td>${esc(a.flight || a.hex)}${a.ext ? ` <small title="${T("Fra nettjeneste, ikke fra antennen din")}" style="color:var(--violet)">${T("nett")}</small>` : ""}</td><td>${esc(a.typecode || "?")}</td>
     <td>${a.ground ? T("bakken") : a.alt != null ? num(a.alt) : "–"}</td>
     <td>${a.speed != null ? num(a.speed * 1.852) : "–"}</td>
     <td>${a.km != null ? num(a.km) + " km" : T("ingen pos.")}${a.inbound ? ` <span class="inb" title="${NO ? "Nærmest om" : "Closest in"} ${num(a.inbound.min)} min, ${a.inbound.cpa} km ${NO ? "unna" : "away"}">→ ${num(a.inbound.min)} min</span>` : ""}</td></tr>`).join("");

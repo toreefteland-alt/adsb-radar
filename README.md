@@ -6,6 +6,8 @@
 
 ## English
 
+![Screenshot of the radar screen](docs/screenshot.jpg)
+
 A small, self-hosted radar screen for your own ADS-B receiver (RTL-SDR + dump1090 / readsb / dump1090-fa / tar1090).
 It runs on your own PC, reads the aircraft list from your receiver and shows it on a classic radar scope.
 
