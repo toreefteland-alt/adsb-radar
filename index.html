@@ -192,7 +192,7 @@ const EN = {
   "Henter bilde ...": "Loading photo ...", "Ingen bilde funnet": "No photo found", "spor": "track", "Ukjent flytype": "Unknown aircraft type",
   "Høyde": "Altitude", "Stigning": "Climb", "Fart": "Speed", "flatt": "level", "(militært, fra nettjeneste)": "(military, from web service)",
   "nettdata": "web data", "nett": "web", "Fra nettjeneste, ikke fra antennen din": "From a web service, not from your antenna",
-  "Zoom inn på flyplassen med rullebaner og innflyging": "Zoom in on the airport with runways and approaches",
+  "Zoom inn på flyplassen med rullebaner og innflyging": "Zoom in on the airport with runways and approaches", "Tilbake til antennen": "Back to the antenna",
 };
 const T = k => (NO ? k : (EN[k] ?? k));
 const $ = id => document.getElementById(id);
@@ -221,14 +221,19 @@ let selected = null, hits = [], lastList = "";
 let alertsSeenT = null, soundOn = localStorage.getItem("sound") === "1", notifyOn = localStorage.getItem("notify") === "1";
 const baseTitle = document.title;
 let extOn = localStorage.getItem("ext") !== "0";
-const external = () => (extOn ? (state.external || []).filter(e => e.km == null || e.km <= range * 1.05) : []);
+const external = () => {
+  if (!extOn) return [];
+  const c = (viewCenter || solaView) && proj ? [proj.lat, proj.lon] : null;   // when panned: distance from the view centre
+  return (state.external || []).filter(e => (c && e.lat != null) ? distKm(c[0], c[1], e.lat, e.lon) <= range * 1.05 : (e.km == null || e.km <= range * 1.05));
+};
 const canvas = $("c"), ctx = canvas.getContext("2d");
 
-$("ranges").innerHTML = RANGES.map(r => `<button data-r="${r}">${r} km</button>`).join(" ")
+$("ranges").innerHTML = RANGES.map(r => `<button data-r="${r}">${r} km</button>`).join(" ") + ` <button data-home="1" title="${esc(typeof T === "function" ? T("Tilbake til antennen") : "Tilbake til antennen")}">&#8962;</button>`
   + (AIRPORT && AIRPORT.runways.length ? ` <button data-sola="1" title="${esc(T("Zoom inn på flyplassen med rullebaner og innflyging"))}">${esc(AIRPORT.iata || AIRPORT.icao)}</button>` : "");
 function markRange() { document.querySelectorAll("#ranges button").forEach(b => b.classList.toggle("on", b.dataset.sola ? solaView : (!solaView && Number(b.dataset.r) === range))); }
 $("ranges").onclick = e => {
-  if (e.target.dataset.sola) { solaView = !solaView; if (solaView) range = 12; else range = Number(localStorage.getItem("range")) || 50; markRange(); return; }
+  if (e.target.dataset.home) { viewCenter = null; solaView = false; range = Number(localStorage.getItem("range")) || 50; markRange(); return; }
+  if (e.target.dataset.sola) { viewCenter = null; solaView = !solaView; if (solaView) range = 12; else range = Number(localStorage.getItem("range")) || 50; markRange(); return; }
   const r = Number(e.target.dataset.r); if (r) { solaView = false; range = r; localStorage.setItem("range", r); markRange(); }
 };
 markRange();
@@ -462,7 +467,38 @@ function renderDetail() {
 
 $("alerts").onclick = e => { const d = e.target.closest(".alert"); if (d) { selected = d.dataset.hex; renderPanels(); } };
 $("list").onclick = e => { const tr = e.target.closest("tr"); if (tr) { selected = tr.dataset.hex; renderPanels(); } };
+// Drag to pan, scroll wheel to zoom towards the pointer, the home button to return to the antenna.
+let drag = null, justDragged = false;
+canvas.addEventListener("pointerdown", e => {
+  if (e.button !== 0 || !lastG) return;
+  const c = currentCenter();
+  drag = { x: e.clientX, y: e.clientY, lat0: c[0], lon0: c[1], moved: false };
+});
+canvas.addEventListener("pointermove", e => {
+  if (!drag || !lastG) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+  if (!drag.moved) canvas.setPointerCapture(e.pointerId);
+  drag.moved = true; canvas.style.cursor = "grabbing";
+  viewCenter = unproject(drag.lat0, drag.lon0, -dx / lastG.s, dy / lastG.s); solaView = false; markRange();
+});
+const endDrag = () => { if (drag && drag.moved) { justDragged = true; setTimeout(() => { justDragged = false; }, 60); } drag = null; canvas.style.cursor = ""; };
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  if (!lastG || !proj) return;
+  const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const xk = (mx - lastG.cx) / lastG.s, yk = -(my - lastG.cy) / lastG.s;
+  const P = unproject(proj.lat, proj.lon, xk, yk);          // the point under the pointer stays under it
+  const nr = Math.max(2, Math.min(20000, Math.round(range * (e.deltaY < 0 ? 0.8 : 1.25))));
+  const s2 = lastG.R / nr;
+  viewCenter = unproject(P[0], P[1], -(mx - lastG.cx) / s2, (my - lastG.cy) / s2);
+  range = nr; solaView = false; markRange();
+}, { passive: false });
+
 canvas.onclick = e => {
+  if (justDragged) return;
   const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   let best = null, bd = 22;
   for (const h of hits) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h.hex; } }
@@ -471,11 +507,25 @@ canvas.onclick = e => {
 
 // Azimuthal equidistant projection centred on the antenna (or the airport): distances and directions
 // from the centre are true at any zoom, from 25 km up to the whole world.
-let proj = null, coastCache = {};
+let proj = null, coastCache = {}, viewCenter = null, lastG = null;  // viewCenter: [lat, lon] set by dragging the map
+const currentCenter = () => (proj ? [proj.lat, proj.lon] : state.home);
+const distKm = (a, b, c, d) => {  // great-circle distance in km
+  const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+// Inverse of project(): km east (xk) and north (yk) of (lat0, lon0) -> [lat, lon]
+function unproject(lat0, lon0, xk, yk) {
+  const d = Math.PI / 180, x = xk / 6371, y = yk / 6371, rho = Math.hypot(x, y);
+  if (rho < 1e-12) return [lat0, lon0];
+  const s0 = Math.sin(lat0 * d), c0 = Math.cos(lat0 * d), c = Math.min(rho, Math.PI);
+  const lat = Math.asin(Math.max(-1, Math.min(1, Math.cos(c) * s0 + y * Math.sin(c) * c0 / rho)));
+  const lon = lon0 * d + Math.atan2(x * Math.sin(c), rho * c0 * Math.cos(c) - y * s0 * Math.sin(c));
+  return [lat / d, ((lon / d + 540) % 360) - 180];
+}
 function setProjection() {
-  const [lat0, lon0] = solaView ? [AIRPORT.lat, AIRPORT.lon] : state.home;
+  const [lat0, lon0] = viewCenter ? viewCenter : solaView ? [AIRPORT.lat, AIRPORT.lon] : state.home;
   const d = Math.PI / 180;
-  proj = { lon0: lon0 * d, s0: Math.sin(lat0 * d), c0: Math.cos(lat0 * d) };
+  proj = { lat: lat0, lon: lon0, lon0: lon0 * d, s0: Math.sin(lat0 * d), c0: Math.cos(lat0 * d) };
 }
 function project(lat, lon, g) {
   const d = Math.PI / 180, p = lat * d, dl = lon * d - proj.lon0;
@@ -494,10 +544,11 @@ function draw(ms) {
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const R = Math.min(w, h) / 2 - 44, g = { cx: w / 2, cy: h / 2 + 10, s: R / range };
+  const R = Math.min(w, h) / 2 - 44, g = { cx: w / 2, cy: h / 2 + 10, s: R / range, R };
   if (R < 40) { requestAnimationFrame(draw); return; }
   const { cx, cy } = g;
-  if (state.home) setProjection();
+  let hx = cx, hy = cy;  // where the antenna is on screen (differs from the centre when the map is dragged)
+  if (state.home) { setProjection(); lastG = g; [hx, hy] = project(state.home[0], state.home[1], g); }
 
   ctx.save();
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
@@ -523,7 +574,7 @@ function draw(ms) {
       ctx.beginPath();
       for (let i = 0; i < 72; i++) {
         const km = polar[i] || 0, a = (i * 5 + 2.5 - 90) * Math.PI / 180;
-        const x = cx + Math.cos(a) * km * g.s, y = cy + Math.sin(a) * km * g.s;
+        const x = hx + Math.cos(a) * km * g.s, y = hy + Math.sin(a) * km * g.s;
         i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
       }
       ctx.closePath();
@@ -582,7 +633,7 @@ function draw(ms) {
   for (let i = 1; i <= 4; i++) {
     const r = R * i / 4;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillText(`${range * i / 4}`, cx + 4, cy - r + 12);
+    ctx.fillText(`${+(range * i / 4).toFixed(range < 40 ? 1 : 0)}`, cx + 4, cy - r + 12);
   }
   ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
 
@@ -658,7 +709,7 @@ function draw(ms) {
 
   // Hjemposisjon og ytterkant
   ctx.fillStyle = "#4dffa6";
-  ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI * 2); ctx.fill();
+  if (Math.hypot(hx - cx, hy - cy) <= R) { ctx.beginPath(); ctx.arc(hx, hy, 2.5, 0, Math.PI * 2); ctx.fill(); }
   ctx.strokeStyle = "rgba(77,255,166,.45)";
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = "rgba(77,255,166,.75)";

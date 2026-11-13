@@ -12,7 +12,7 @@ A small, self-hosted radar screen for your own ADS-B receiver (RTL-SDR + dump109
 It runs on your own PC, reads the aircraft list from your receiver and shows it on a classic radar scope.
 
 ### Features
-- Radar scope with coastline, airports, sweep, trails and range rings, zoom from 25 km to the **whole world** (10,000 km, true distances), plus a coverage polygon that grows as you collect data.
+- Radar scope with coastline, airports, sweep, trails and range rings, zoom from 25 km to the **whole world** (10,000 km, true distances); **drag to pan, scroll wheel to zoom** towards the pointer, and the ⌂ button to return to your antenna, plus a coverage polygon that grows as you collect data.
 - Aircraft list with callsign, type, altitude, speed and distance; click an aircraft for details.
 - **Photo, route (from/to) and details card** for the selected aircraft (photos: planespotters.net, routes: adsb.lol).
 - Alerts (browser popup + sound) for emergency squawks, military aircraft, helicopters/ambulance, rare types and aircraft heading towards you.
@@ -94,7 +94,7 @@ En liten radarskjerm du kjører selv, for din egen ADS-B-mottaker (RTL-SDR + dum
 Den kjører på din egen PC, henter flylisten fra mottakeren og viser den på en klassisk radarskjerm.
 
 ### Funksjoner
-- Radar med kystlinje, flyplasser, sveip, spor og avstandsringer, zoom fra 25 km til **hele verden** (10 000 km, riktige avstander), pluss en dekningsflate som vokser etter hvert som du samler data.
+- Radar med kystlinje, flyplasser, sveip, spor og avstandsringer, zoom fra 25 km til **hele verden** (10 000 km, riktige avstander); **dra for å panorere, rullehjul for å zoome** mot musepekeren, og ⌂-knappen for å gå tilbake til antennen, pluss en dekningsflate som vokser etter hvert som du samler data.
 - Flyliste med kallesignal, type, høyde, fart og avstand. Klikk på et fly for detaljer.
 - **Kort med bilde, rute (fra/til) og detaljer** for valgt fly (bilder fra planespotters.net, ruter fra adsb.lol).
 - Varsler (popup og lyd) for nødkoder, militærfly, helikopter/ambulanse, sjeldne typer og fly som er på vei mot deg.
