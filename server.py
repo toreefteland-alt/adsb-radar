@@ -140,6 +140,7 @@ def inbound(home, lat, lon, track, speed_kt):
 class Radar:
     def __init__(self):
         self.lock = threading.Lock()
+        self.interval = 1.0  # seconds between polls of the receiver; adjustable from the page (Speed button)
         self.home = None
         self.tracks = {}
         self.payload = {"ok": False, "aircraft": []}
@@ -231,7 +232,7 @@ class Radar:
             except Exception as e:  # receiver may be stopped; try again next second
                 with self.lock:
                     self.payload = {**self.payload, "ok": False, "error": str(e), "aircraft": []}
-            time.sleep(max(0.1, 1.0 - (time.time() - started)))
+            time.sleep(max(0.05, self.interval - (time.time() - started)))
 
     def poll(self, lookup, stats):
         if self.home is None:
@@ -409,6 +410,14 @@ class Handler(BaseHTTPRequestHandler):
             with radar.lock:
                 body = json.dumps(radar.payload, separators=(",", ":")).encode()
             self.send(body, "application/json")
+        elif path == "/api/rate":
+            # Poll interval in ms, clamped to 250-3000. Only changes how often this server asks the receiver.
+            try:
+                ms = int(self.path.split("ms=")[-1])
+            except ValueError:
+                ms = 1000
+            radar.interval = min(3000, max(250, ms)) / 1000
+            self.send(json.dumps({"interval": radar.interval}).encode(), "application/json")
         elif path == "/api/raw":
             # The receiver's own raw data, unchanged. For local use (the server binds to 127.0.0.1 by default).
             try:

@@ -102,6 +102,12 @@
   .bar { display: grid; grid-template-columns: 48px 1fr 28px; gap: 8px; align-items: center; }
   .bar div { height: 7px; background: var(--green); opacity: .75; border-radius: 1px; }
   .bar span:last-child { text-align: right; color: var(--dim); }
+  #speedPanel { position: absolute; top: 48px; right: 16px; width: 270px; background: rgba(13,20,18,.95); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px 12px; display: none; z-index: 5; }
+  #speedPanel.on { display: block; }
+  #speedPanel label { display: block; margin: 6px 0 2px; color: var(--dim); }
+  #speedPanel label b { color: var(--green); float: right; }
+  #speedPanel input[type=range] { width: 100%; accent-color: var(--green); }
+  #speedPanel small { color: var(--dim); display: block; margin-top: 6px; }
   @media (min-width: 901px) { body { overflow: hidden; } }
   @media (max-width: 900px) {
     .app { grid-template-columns: 1fr; grid-template-rows: 62vh auto; height: auto; }
@@ -121,11 +127,13 @@
       <button id="btnNotify" title="Varsler fra nettleseren, også når fanen er i bakgrunnen">Popup av</button>
       <button id="btnExt" title="Vis militære fly fra åpne nettjenester (adsb.lol), også de antennen din ikke hører">Mil. nett</button>
       <button id="btnRaw" title="Vis dump1090s rå flydata, uten filtrering">Rådata</button>
+      <button id="btnSpeed"></button>
       <button id="btnTest" title="Vis et testvarsel">Test</button>
       <span id="atcLinks"></span>
     </div>
     <div id="card"><button class="x" id="cardX" title="Lukk">×</button><div class="photo" id="cardPhoto"></div><div class="body" id="cardBody"></div></div>
     <div id="toasts"></div>
+    <div id="speedPanel"></div>
     <div id="raw">
       <div id="rawHead"><b>Rå flydata fra dump1090</b><span id="rawInfo"></span>
         <button id="rawToggle">Vis JSON</button><button id="rawClose">Lukk</button></div>
@@ -193,6 +201,9 @@ const EN = {
   "Høyde": "Altitude", "Stigning": "Climb", "Fart": "Speed", "flatt": "level", "(militært, fra nettjeneste)": "(military, from web service)",
   "nettdata": "web data", "nett": "web", "Fra nettjeneste, ikke fra antennen din": "From a web service, not from your antenna",
   "Zoom inn på flyplassen med rullebaner og innflyging": "Zoom in on the airport with runways and approaches", "Tilbake til antennen": "Back to the antenna",
+  "Fart": "Speed", "Juster sveipfart og oppdateringsfrekvens": "Adjust sweep speed and update rate", "Sveipfart": "Sweep speed",
+  "Oppdateringer": "Updates", "Mottakeren oppdaterer vanligvis én gang i sekundet, så mer enn 2 per sekund gir lite ekstra.": "The receiver normally updates once per second, so more than 2 per second adds little.",
+  "Standard": "Default", "omdr./min": "rpm", "per sek.": "per sec.",
 };
 const T = k => (NO ? k : (EN[k] ?? k));
 const $ = id => document.getElementById(id);
@@ -213,7 +224,12 @@ function translateStatic() {
   document.querySelectorAll("[title]").forEach(el => { if (EN[el.title]) el.title = EN[el.title]; });
 }
 translateStatic();
-const SWEEP_S = 6;
+const tt = k => (typeof T === "function" ? T(k) : k);
+// Speeds (adjustable with the Speed button, remembered in the browser):
+// sweepRpm: rotations per minute of the radar sweep. Real airport radars turn at 5-15 rpm; 12 rpm (5 s) is a common choice.
+// pollHz: how often the screen asks for new data. Receivers (readsb, dump1090, tar1090) refresh once per second by default.
+let sweepRpm = Number(localStorage.getItem("sweepRpm")) || 12, pollHz = Number(localStorage.getItem("pollHz")) || 1;
+let sweepAngle = 0, lastFrameMs = null;
 
 let state = { aircraft: [] }, map = { coast: [], airports: [] };
 let range = Number(localStorage.getItem("range")) || 200;
@@ -245,7 +261,7 @@ async function poll() {
     state = await (await fetch("/api/state")).json();
     renderPanels();
   } catch { state = { ...state, ok: false, aircraft: [] }; renderStatus(); }
-  setTimeout(poll, 1000);
+  setTimeout(poll, 1000 / pollHz);
 }
 
 let audioCtx = null;
@@ -497,6 +513,26 @@ canvas.addEventListener("wheel", e => {
   range = nr; solaView = false; markRange();
 }, { passive: false });
 
+// ---- Speed panel: sweep rotation and data refresh rate ----
+function pushRate() { fetch("/api/rate?ms=" + Math.round(1000 / pollHz)).catch(() => {}); }
+function renderSpeed() {
+  $("btnSpeed").textContent = tt("Fart");
+  $("btnSpeed").title = tt("Juster sveipfart og oppdateringsfrekvens");
+  $("speedPanel").innerHTML = `<label>${tt("Sveipfart")} <b id="sweepVal"></b></label>
+    <input type="range" id="sweepRange" min="3" max="40" step="1" value="${sweepRpm}">
+    <label>${tt("Oppdateringer")} <b id="pollVal"></b></label>
+    <input type="range" id="pollRange" min="0.5" max="4" step="0.5" value="${pollHz}">
+    <small>${tt("Mottakeren oppdaterer vanligvis én gang i sekundet, så mer enn 2 per sekund gir lite ekstra.")}</small>
+    <button id="speedReset" style="margin-top:8px">${tt("Standard")}</button>`;
+  const show = () => { $("sweepVal").textContent = `${sweepRpm} ${tt("omdr./min")} (${(60 / sweepRpm).toFixed(1)} s)`; $("pollVal").textContent = `${pollHz} ${tt("per sek.")}`; };
+  show();
+  $("sweepRange").oninput = e => { sweepRpm = Number(e.target.value); localStorage.setItem("sweepRpm", sweepRpm); show(); };
+  $("pollRange").oninput = e => { pollHz = Number(e.target.value); localStorage.setItem("pollHz", pollHz); show(); pushRate(); };
+  $("speedReset").onclick = () => { sweepRpm = 12; pollHz = 1; localStorage.removeItem("sweepRpm"); localStorage.removeItem("pollHz"); renderSpeed(); pushRate(); };
+}
+$("btnSpeed").onclick = () => { $("speedPanel").classList.toggle("on"); $("btnSpeed").classList.toggle("on"); };
+renderSpeed(); pushRate();
+
 canvas.onclick = e => {
   if (justDragged) return;
   const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -615,7 +651,9 @@ function draw(ms) {
   }
 
   // Sweep with afterglow
-  const sweep = ((ms / 1000) % SWEEP_S) / SWEEP_S * Math.PI * 2;
+  if (lastFrameMs !== null) sweepAngle = (sweepAngle + (ms - lastFrameMs) / 1000 * sweepRpm / 60 * Math.PI * 2) % (Math.PI * 2);
+  lastFrameMs = ms;
+  const sweep = sweepAngle;
   const start = sweep - Math.PI / 2;
   const grad = ctx.createConicGradient(start - Math.PI * 0.55, cx, cy);
   grad.addColorStop(0, "rgba(77,255,166,0)");

@@ -17,6 +17,7 @@ It runs on your own PC, reads the aircraft list from your receiver and shows it 
 - **Photo, route (from/to) and details card** for the selected aircraft (photos: planespotters.net, routes: adsb.lol).
 - Alerts (browser popup + sound) for emergency squawks, military aircraft, helicopters/ambulance, rare types and aircraft heading towards you.
 - Statistics: aircraft today, record range, aircraft types, messages per second.
+- **Speed button**: adjust the sweep rotation (3-40 rpm, default 12) and how often the page asks for data (0.5-4 per second, default 1) while it runs.
 - Optional **airport view**: runways and 20 km extended approach lines for one airport of your choice, with a zoom button.
 - Optional **military aircraft from the web** (adsb.lol) that your antenna cannot hear.
 - Optional **Norwegian airport flight status** (Avinor: scheduled/new time, gate, belt).
@@ -99,6 +100,7 @@ Den kjører på din egen PC, henter flylisten fra mottakeren og viser den på en
 - **Kort med bilde, rute (fra/til) og detaljer** for valgt fly (bilder fra planespotters.net, ruter fra adsb.lol).
 - Varsler (popup og lyd) for nødkoder, militærfly, helikopter/ambulanse, sjeldne typer og fly som er på vei mot deg.
 - Statistikk: fly i dag, rekordrekkevidde, flytyper og meldinger per sekund.
+- **Fart-knapp**: juster sveipets hastighet (3-40 omdr./min, standard 12) og hvor ofte siden henter data (0,5-4 ganger i sekundet, standard 1) mens den kjører.
 - Valgfritt **flyplassvisning**: rullebaner og 20 km forlengede innflygingslinjer for en flyplass du velger, med zoomknapp.
 - Valgfritt **militærfly fra nettet** (adsb.lol) som antennen din ikke hører.
 - Valgfritt **flystatus for norske flyplasser** (Avinor: planlagt/ny tid, gate, bagasjebånd).
