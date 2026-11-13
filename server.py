@@ -74,7 +74,7 @@ NEAR_KM = 25               # special aircraft closer than this are alerted regar
 # anywhere, and filtered locally. Turn off with "military_feed": false in config.json.
 EXT_URL = "https://api.adsb.lol/v2/mil"
 EXT_EVERY_S = 30
-EXT_MAX_KM = 450
+EXT_MAX_KM = float(CONFIG.get("external_max_km", 450))  # raise (e.g. 20000) to see military aircraft worldwide
 KNOT_KMH = 1.852
 
 

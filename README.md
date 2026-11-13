@@ -12,7 +12,7 @@ A small, self-hosted radar screen for your own ADS-B receiver (RTL-SDR + dump109
 It runs on your own PC, reads the aircraft list from your receiver and shows it on a classic radar scope.
 
 ### Features
-- Radar scope with coastline, airports, sweep, trails and range rings, plus a coverage polygon that grows as you collect data.
+- Radar scope with coastline, airports, sweep, trails and range rings, zoom from 25 km to the **whole world** (10,000 km, true distances), plus a coverage polygon that grows as you collect data.
 - Aircraft list with callsign, type, altitude, speed and distance; click an aircraft for details.
 - **Photo, route (from/to) and details card** for the selected aircraft (photos: planespotters.net, routes: adsb.lol).
 - Alerts (browser popup + sound) for emergency squawks, military aircraft, helicopters/ambulance, rare types and aircraft heading towards you.
@@ -53,6 +53,7 @@ It runs on your own PC, reads the aircraft list from your receiver and shows it 
 | `airport` | ICAO code (e.g. `"ENZV"`) for the runway/approach view and zoom button, or `null` | `null` |
 | `avinor` | `true` shows Avinor flight status for Norwegian airports | `false` |
 | `military_feed` | `true` shows military aircraft from adsb.lol | `true` |
+| `external_max_km` | How far away military aircraft from the web feed are shown. Use e.g. `20000` for the whole world (zoom out to 10000 km). | `450` |
 | `atc_links` | List of `{"label": "...", "url": "..."}` buttons that open a link in a small window | `[]` |
 
 You can also set the receiver with the environment variable `DUMP1090_URL`. After changing `airport` or `home`, run `python setup.py` again.
@@ -93,7 +94,7 @@ En liten radarskjerm du kjører selv, for din egen ADS-B-mottaker (RTL-SDR + dum
 Den kjører på din egen PC, henter flylisten fra mottakeren og viser den på en klassisk radarskjerm.
 
 ### Funksjoner
-- Radar med kystlinje, flyplasser, sveip, spor og avstandsringer, pluss en dekningsflate som vokser etter hvert som du samler data.
+- Radar med kystlinje, flyplasser, sveip, spor og avstandsringer, zoom fra 25 km til **hele verden** (10 000 km, riktige avstander), pluss en dekningsflate som vokser etter hvert som du samler data.
 - Flyliste med kallesignal, type, høyde, fart og avstand. Klikk på et fly for detaljer.
 - **Kort med bilde, rute (fra/til) og detaljer** for valgt fly (bilder fra planespotters.net, ruter fra adsb.lol).
 - Varsler (popup og lyd) for nødkoder, militærfly, helikopter/ambulanse, sjeldne typer og fly som er på vei mot deg.
@@ -134,6 +135,7 @@ Den kjører på din egen PC, henter flylisten fra mottakeren og viser den på en
 | `airport` | ICAO-kode (f.eks. `"ENZV"`) for rullebane- og innflygingsvisning og zoomknapp, eller `null` | `null` |
 | `avinor` | `true` viser Avinors flystatus for norske flyplasser | `false` |
 | `military_feed` | `true` viser militærfly fra adsb.lol | `true` |
+| `external_max_km` | Hvor langt unna militærfly fra nettlisten vises. Bruk f.eks. `20000` for hele verden (zoom ut til 10000 km). | `450` |
 | `atc_links` | Liste med knapper `{"label": "...", "url": "..."}` som åpner en lenke i et lite vindu | `[]` |
 
 Du kan også sette mottakeren med miljøvariabelen `DUMP1090_URL`. Kjør `python setup.py` på nytt etter at du har endret `airport` eller `home`.

@@ -199,7 +199,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num = n => Math.round(n).toLocaleString(LOC);
 const COLORS = { red: "#ff5a5a", amber: "#ffb547", info: "#6cc8ff", none: "#4dffa6", net: "#c08cff" };
-const RANGES = [25, 50, 100, 200, 400];
+const RANGES = [25, 50, 100, 200, 400, 1000, 3000, 10000];
 let solaView = false;  // true: the radar is centred on the configured airport (12 km radius) instead of your antenna
 const AIRPORT = CFG.airport;            // from data/airport.json (made by setup.py), or null
 const SOLA_RWY = AIRPORT ? AIRPORT.runways : [];
@@ -221,7 +221,7 @@ let selected = null, hits = [], lastList = "";
 let alertsSeenT = null, soundOn = localStorage.getItem("sound") === "1", notifyOn = localStorage.getItem("notify") === "1";
 const baseTitle = document.title;
 let extOn = localStorage.getItem("ext") !== "0";
-const external = () => (extOn ? state.external || [] : []);
+const external = () => (extOn ? (state.external || []).filter(e => e.km == null || e.km <= range * 1.05) : []);
 const canvas = $("c"), ctx = canvas.getContext("2d");
 
 $("ranges").innerHTML = RANGES.map(r => `<button data-r="${r}">${r} km</button>`).join(" ")
@@ -469,10 +469,21 @@ canvas.onclick = e => {
   selected = best; renderPanels();
 };
 
-function project(lat, lon, g) {
+// Azimuthal equidistant projection centred on the antenna (or the airport): distances and directions
+// from the centre are true at any zoom, from 25 km up to the whole world.
+let proj = null, coastCache = {};
+function setProjection() {
   const [lat0, lon0] = solaView ? [AIRPORT.lat, AIRPORT.lon] : state.home;
-  const dx = (lon - lon0) * Math.cos(lat0 * Math.PI / 180) * 111.32;
-  const dy = (lat - lat0) * 110.57;
+  const d = Math.PI / 180;
+  proj = { lon0: lon0 * d, s0: Math.sin(lat0 * d), c0: Math.cos(lat0 * d) };
+}
+function project(lat, lon, g) {
+  const d = Math.PI / 180, p = lat * d, dl = lon * d - proj.lon0;
+  const sp = Math.sin(p), cp = Math.cos(p), cdl = Math.cos(dl);
+  const cosc = Math.max(-1, Math.min(1, proj.s0 * sp + proj.c0 * cp * cdl));
+  const c = Math.acos(cosc), k = c < 1e-9 ? 1 : c / Math.sin(c);
+  const dx = 6371 * k * cp * Math.sin(dl);
+  const dy = 6371 * k * (proj.c0 * sp - proj.s0 * cp * cdl);
   return [g.cx + dx * g.s, g.cy - dy * g.s];
 }
 
@@ -486,6 +497,7 @@ function draw(ms) {
   const R = Math.min(w, h) / 2 - 44, g = { cx: w / 2, cy: h / 2 + 10, s: R / range };
   if (R < 40) { requestAnimationFrame(draw); return; }
   const { cx, cy } = g;
+  if (state.home) setProjection();
 
   ctx.save();
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
@@ -494,11 +506,17 @@ function draw(ms) {
 
   if (state.home) {
     ctx.strokeStyle = "rgba(90,150,125,.5)"; ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (const line of map.coast) {
-      line.forEach(([lon, lat], i) => { const [x, y] = project(lat, lon, g); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    // Detailed coast near the antenna; the less detailed world coast when zoomed far out.
+    // The projected path is cached and only rebuilt when the view changes.
+    const coastKey = [range, solaView, g.cx, g.cy, g.s, state.home.join()].join("|");
+    if (coastKey !== coastCache.key || map !== coastCache.map) {
+      const path = new Path2D();
+      for (const line of (range > 600 ? (map.world || map.coast) : map.coast)) {
+        line.forEach(([lon, lat], i) => { const [x, y] = project(lat, lon, g); i ? path.lineTo(x, y) : path.moveTo(x, y); });
+      }
+      coastCache = { key: coastKey, map, path };
     }
-    ctx.stroke();
+    ctx.stroke(coastCache.path);
 
     const polar = state.polar || {}, bins = Object.keys(polar).length;
     if (bins > 2) {
@@ -514,12 +532,12 @@ function draw(ms) {
     }
 
     ctx.font = "10px " + getComputedStyle(document.body).getPropertyValue("--mono");
-    for (const ap of map.airports) {
+    for (const ap of (range > 600 ? (map.worldAirports || []) : map.airports)) {
       const [x, y] = project(ap.lat, ap.lon, g);
       if (Math.hypot(x - cx, y - cy) > R) continue;
       ctx.strokeStyle = ctx.fillStyle = "rgba(160,190,178,.6)";
       ctx.strokeRect(x - 2, y - 2, 4, 4);
-      if (range <= 200) ctx.fillText(ap.iata, x + 5, y + 3);
+      if (range <= 200 || (range <= 3000 && ap.iata)) ctx.fillText(ap.iata, x + 5, y + 3);
     }
   }
 

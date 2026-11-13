@@ -24,6 +24,7 @@ DATA.mkdir(exist_ok=True)
 UA = {"User-Agent": "dump1090-radar-share/1.0 (setup script)"}
 
 COAST_URL = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_coastline.geojson"
+WORLD_COAST_URL = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_coastline.geojson"
 AIRPORTS_URL = "https://davidmegginson.github.io/ourairports-data/airports.csv"
 RUNWAYS_URL = "https://davidmegginson.github.io/ourairports-data/runways.csv"
 AIRCRAFT_URL = "https://github.com/wiedehopf/tar1090-db/raw/csv/aircraft.csv.gz"
@@ -80,18 +81,31 @@ def build_map(lat0, lon0):
                     run = []
             if len(run) > 1:
                 lines.append(run)
-    airports = []
+    # Whole world, less detailed (50 m scale): shown when you zoom out to 1000 km or more
+    world = []
+    for feature in json.loads(get(WORLD_COAST_URL, "world coastline (Natural Earth 50m, ~2 MB)"))["features"]:
+        geom = feature["geometry"]
+        parts = geom["coordinates"] if geom["type"] == "MultiLineString" else [geom["coordinates"]]
+        for part in parts:
+            if len(part) > 1:
+                world.append([[round(lon, 2), round(lat, 2)] for lon, lat in part])
+    airports, world_airports = [], []
     text = get(AIRPORTS_URL, "airports (OurAirports)").decode("utf-8", "replace")
     for row in csv.DictReader(io.StringIO(text)):
         if row["type"] not in ("large_airport", "medium_airport") or not row["iata_code"]:
             continue
         lat, lon = float(row["latitude_deg"]), float(row["longitude_deg"])
+        ap = {"icao": row["ident"], "iata": row["iata_code"], "name": row["name"],
+              "lat": round(lat, 4), "lon": round(lon, 4)}
         if inside(lon, lat):
-            airports.append({"icao": row["ident"], "iata": row["iata_code"], "name": row["name"],
-                             "lat": round(lat, 4), "lon": round(lon, 4)})
+            airports.append(ap)
+        if row["type"] == "large_airport":
+            world_airports.append(ap)
     out = DATA / "map.json"
-    out.write_text(json.dumps({"coast": lines, "airports": airports}, separators=(",", ":")), encoding="utf-8")
-    print(f"map.json: {len(lines)} coast lines, {len(airports)} airports")
+    out.write_text(json.dumps({"coast": lines, "airports": airports, "world": world, "worldAirports": world_airports},
+                              separators=(",", ":")), encoding="utf-8")
+    print(f"map.json: {len(lines)} local coast lines, {len(airports)} local airports, "
+          f"{len(world)} world coast lines, {len(world_airports)} world airports, {out.stat().st_size // 1024} KB")
 
 
 def build_airport(icao):

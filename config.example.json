@@ -7,5 +7,6 @@
   "airport": null,
   "avinor": false,
   "military_feed": true,
-  "atc_links": []
+  "atc_links": [],
+  "external_max_km": 450
 }
