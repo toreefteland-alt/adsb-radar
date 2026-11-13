@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Radar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #070b0a; --panel: #0d1412; --line: #1c2a26; --text: #d5e6df; --dim: #7c948b;
+    --green: #4dffa6; --violet: #c08cff; --amber: #ffb547; --red: #ff5a5a; --blue: #6cc8ff;
+    --mono: "Cascadia Mono", Consolas, "SF Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.4 var(--mono); }
+  .app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 430px; }
+  .scope { position: relative; min-width: 0; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  .overlay { position: absolute; top: 14px; left: 16px; display: flex; gap: 6px; align-items: center; }
+  .overlay h1 { font-size: 13px; letter-spacing: .14em; margin: 0 12px 0 0; color: var(--green); font-weight: 600; }
+  button { background: var(--panel); color: var(--dim); border: 1px solid var(--line); font: inherit; padding: 3px 9px; cursor: pointer; border-radius: 3px; }
+  button:hover { color: var(--text); }
+  button.on { color: var(--green); border-color: var(--green); }
+  .legend { position: absolute; left: 16px; bottom: 28px; right: 16px; color: var(--dim); font-size: 11px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; box-sizing: content-box; }
+  .status { position: absolute; bottom: 12px; right: 16px; color: var(--dim); font-size: 12px; }
+  .status.down { color: var(--red); }
+  aside { background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+  .tile { padding: 10px 14px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .tile:nth-child(2n) { border-right: 0; }
+  .tile:nth-last-child(-n+2) { border-bottom: 0; }
+  .tile b { display: block; font-size: 22px; font-weight: 600; color: var(--green); line-height: 1.2; }
+  .tile span { color: var(--dim); font-size: 11px; }
+  section { border-bottom: 1px solid var(--line); min-height: 0; display: flex; flex-direction: column; }
+  section:last-child { border-bottom: 0; }
+  h2 { font-size: 11px; letter-spacing: .1em; color: var(--dim); margin: 0; padding: 8px 14px 4px; font-weight: 500; text-transform: uppercase; }
+  .scroll { overflow-y: auto; min-height: 0; }
+  section { flex: none; }
+  #listSec { flex: 1 1 40%; }
+  #alertSec { flex: 1 1 26%; }
+  table { width: 100%; border-collapse: collapse; }
+  th { position: sticky; top: 0; background: var(--panel); text-align: right; color: var(--dim); font-weight: 400; font-size: 11px; padding: 2px 8px; }
+  td { text-align: right; padding: 3px 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th:first-child, td:first-child { padding-left: 14px; }
+  th:last-child, td:last-child { padding-right: 14px; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #14201c; }
+  tbody tr.sel { background: #16302a; }
+  tbody tr td:first-child { color: var(--green); } tbody tr.ext td:first-child { color: var(--violet); }
+  tr.red td:first-child { box-shadow: inset 3px 0 var(--red); } tr.amber td:first-child { box-shadow: inset 3px 0 var(--amber); } tr.info td:first-child { box-shadow: inset 3px 0 var(--blue); }
+  .nopos td { color: var(--dim); }
+  #detail { padding: 4px 14px 10px; }
+  #detail .big { font-size: 15px; color: var(--green); }
+  #detail .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 14px; margin-top: 4px; }
+  #detail .grid div { display: flex; justify-content: space-between; gap: 8px; }
+  #detail .grid span { color: var(--dim); }
+  #detail a { color: var(--blue); }
+  #card { position: absolute; left: 16px; top: 64px; width: 300px; background: rgba(13,20,18,.92); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; display: none; font-size: 12px; }
+  #card.on { display: block; }
+  #card .photo { width: 100%; aspect-ratio: 3 / 2; background: #0a100e; display: flex; align-items: center; justify-content: center; color: var(--dim); position: relative; }
+  #card .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #card .photo small { position: absolute; right: 6px; bottom: 4px; background: rgba(0,0,0,.6); padding: 1px 5px; border-radius: 3px; color: #cfe; font-size: 10px; }
+  #card .body { padding: 8px 12px 10px; }
+  #card .big { font-size: 16px; color: var(--green); }
+  #card .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 14px; margin-top: 4px; }
+  #card .grid div { display: flex; justify-content: space-between; gap: 8px; }
+  #card .grid span { color: var(--dim); }
+  #card a { color: var(--blue); }
+  #card .route { display: flex; gap: 8px; margin-top: 3px; } #card .route span { color: var(--dim); min-width: 26px; } #card .route b { color: var(--green); margin-left: 4px; }
+  #card .x { position: absolute; right: 6px; top: 6px; z-index: 2; padding: 0 7px; }
+  .hint { color: var(--dim); padding: 4px 14px 10px; }
+  #detail .hint { padding: 0; }
+  .alert { padding: 4px 14px; display: grid; grid-template-columns: 44px 1fr; gap: 8px; }
+  .alert time { color: var(--dim); }
+  .alert small { color: var(--dim); display: block; font-size: 11px; }
+  .alert.red b { color: var(--red); } .alert.amber b { color: var(--amber); } .alert.info b { color: var(--blue); }
+  .alert b { font-weight: 500; }
+  .alert { cursor: pointer; } .alert:hover { background: #14201c; }
+  #raw { position: absolute; left: 16px; right: 16px; bottom: 36px; top: 52px; background: rgba(8,14,12,.97); border: 1px solid var(--line); border-radius: 4px; z-index: 4; display: none; flex-direction: column; min-height: 0; }
+  #raw.open { display: flex; }
+  #rawHead { padding: 8px 12px; color: var(--dim); display: flex; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  #rawHead b { color: var(--green); font-weight: 500; }
+  #rawBody { overflow: auto; min-height: 0; flex: 1; }
+  #rawBody table { font-size: 11px; }
+  #rawBody th { text-align: right; padding: 3px 8px; } #rawBody td { padding: 2px 8px; text-align: right; }
+  #rawBody th:first-child, #rawBody td:first-child { text-align: left; padding-left: 12px; }
+  #rawBody td.why { text-align: left; color: var(--dim); }
+  #rawBody td.hid { color: var(--amber); text-align: left; }
+  #rawJson { margin: 0; padding: 10px 12px; font-size: 11px; color: var(--dim); white-space: pre; display: none; }
+  #toasts { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); width: min(420px, 90%); display: flex; flex-direction: column; gap: 8px; z-index: 5; }
+  .toast { background: rgba(13,20,18,.96); border: 1px solid var(--line); border-left: 4px solid var(--blue); padding: 9px 12px; cursor: pointer; border-radius: 3px; box-shadow: 0 6px 24px rgba(0,0,0,.5); animation: pop .25s ease-out; }
+  .toast.amber { border-left-color: var(--amber); } .toast.red { border-left-color: var(--red); animation: pop .25s ease-out, pulse 1s ease-in-out infinite; }
+  .toast b { display: block; font-size: 14px; } .toast.amber b { color: var(--amber); } .toast.red b { color: var(--red); } .toast.info b { color: var(--blue); }
+  .toast small { color: var(--dim); display: block; margin-top: 2px; }
+  .toast .eta { color: var(--text); }
+  @keyframes pop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 3px rgba(255,90,90,.35), 0 6px 24px rgba(0,0,0,.5); } }
+  .inb { color: var(--amber); }
+  .types { padding: 2px 14px 10px; }
+  .bar { display: grid; grid-template-columns: 48px 1fr 28px; gap: 8px; align-items: center; }
+  .bar div { height: 7px; background: var(--green); opacity: .75; border-radius: 1px; }
+  .bar span:last-child { text-align: right; color: var(--dim); }
+  @media (min-width: 901px) { body { overflow: hidden; } }
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: 62vh auto; height: auto; }
+    .scope { height: 62vh; }
+    aside { border-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <main class="scope">
+    <canvas id="c"></canvas>
+    <div class="overlay">
+      <h1>RADAR</h1>
+      <span id="ranges"></span>
+      <button id="btnSound" title="Lyd ved varsler">Lyd av</button>
+      <button id="btnNotify" title="Varsler fra nettleseren, også når fanen er i bakgrunnen">Popup av</button>
+      <button id="btnExt" title="Vis militære fly fra åpne nettjenester (adsb.lol), også de antennen din ikke hører">Mil. nett</button>
+      <button id="btnRaw" title="Vis dump1090s rå flydata, uten filtrering">Rådata</button>
+      <button id="btnTest" title="Vis et testvarsel">Test</button>
+      <span id="atcLinks"></span>
+    </div>
+    <div id="card"><button class="x" id="cardX" title="Lukk">×</button><div class="photo" id="cardPhoto"></div><div class="body" id="cardBody"></div></div>
+    <div id="toasts"></div>
+    <div id="raw">
+      <div id="rawHead"><b>Rå flydata fra dump1090</b><span id="rawInfo"></span>
+        <button id="rawToggle">Vis JSON</button><button id="rawClose">Lukk</button></div>
+      <div id="rawBody"><table><thead><tr>
+        <th>ICAO</th><th>Kallesignal</th><th>Squawk</th><th>Høyde ft</th><th>Fart kt</th><th>Kurs</th><th>Lat</th><th>Lon</th>
+        <th>Sett s</th><th>Pos. s</th><th>Meldinger</th><th>RSSI</th><th style="text-align:left">Vises på kartet?</th></tr></thead>
+        <tbody id="rawRows"></tbody></table><pre id="rawJson"></pre></div>
+    </div>
+    <div class="status" id="status">Kobler til ...</div>
+    <div class="legend">
+      <span><i style="background:var(--green)"></i>Fra antennen din</span>
+      <span><i style="background:var(--violet)"></i>Fra nettjeneste</span>
+      <span><i style="border:2px solid var(--amber);background:none"></i>Militært, ambulanse</span>
+      <span><i style="border:2px solid var(--blue);background:none"></i>Helikopter</span>
+      <span><i style="border:2px solid var(--red);background:none"></i>Nødkode</span>
+    </div>
+  </main>
+  <aside>
+    <div class="tiles">
+      <div class="tile"><b id="tNow">0</b><span>fly nå</span></div>
+      <div class="tile"><b id="tToday">0</b><span>unike fly i dag</span></div>
+      <div class="tile"><b id="tRange">0 km</b><span id="tRangeSub">lengste rekkevidde</span></div>
+      <div class="tile"><b id="tRate">0</b><span>meldinger per sekund</span></div>
+    </div>
+    <section id="listSec"><h2>Fly i lufta</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Kallesignal</th><th>Type</th><th>Høyde ft</th><th>km/t</th><th>Avstand</th></tr></thead>
+        <tbody id="list"></tbody>
+      </table></div>
+    </section>
+    <section><h2>Valgt fly</h2><div id="detail"><div class="hint">Klikk på et fly på radaren eller i listen.</div></div></section>
+    <section id="alertSec"><h2>Varsler</h2><div class="scroll" id="alerts"></div></section>
+    <section><h2>Flytyper i dag</h2><div class="types" id="types"></div></section>
+  </aside>
+</div>
+<script>
+const CFG = __CONFIG__;   // injected by server.py from config.json: language, airport, avinor, militaryFeed, atcLinks
+const NO = CFG.language === "no";
+const LOC = NO ? "nb-NO" : "en-GB";
+// Norwegian is the source language of this file; English translations are looked up here.
+const EN = {
+  "Lyd ved varsler": "Sound on alerts", "Lyd av": "Sound off", "Lyd på": "Sound on",
+  "Varsler fra nettleseren, også når fanen er i bakgrunnen": "Browser notifications, also when the tab is in the background",
+  "Popup av": "Popup off", "Popup på": "Popup on",
+  "Vis militære fly fra åpne nettjenester (adsb.lol), også de antennen din ikke hører": "Show military aircraft from open web services (adsb.lol), also those your antenna cannot hear",
+  "Mil. nett": "Mil. web", "Vis dump1090s rå flydata, uten filtrering": "Show the receiver's raw data, unfiltered", "Rådata": "Raw data",
+  "Vis et testvarsel": "Show a test alert", "Lukk": "Close", "Rå flydata fra dump1090": "Raw data from the receiver",
+  "Vis JSON": "Show JSON", "Vis tabell": "Show table", "Kallesignal": "Callsign", "Høyde ft": "Altitude ft", "Fart kt": "Speed kt",
+  "Kurs": "Track", "Sett s": "Seen s", "Meldinger": "Messages", "Vises på kartet?": "Shown on map?", "Kobler til ...": "Connecting ...",
+  "Fra antennen din": "From your antenna", "Fra nettjeneste": "From web service", "Militært, ambulanse": "Military, ambulance",
+  "Helikopter": "Helicopter", "Nødkode": "Emergency code", "fly nå": "aircraft now", "unike fly i dag": "unique aircraft today",
+  "lengste rekkevidde": "longest range", "meldinger per sekund": "messages per second", "Fly i lufta": "Aircraft in the air",
+  "km/t": "km/h", "Avstand": "Distance", "Valgt fly": "Selected aircraft", "Klikk på et fly på radaren eller i listen.": "Click an aircraft on the radar or in the list.",
+  "Varsler": "Alerts", "Flytyper i dag": "Aircraft types today", "Lukk": "Close",
+  "Testvarsel: militært fly": "Test alert: military aircraft", "Slik ser et varsel ut, 42 km unna, nærmest om 6 min (8 km)": "This is what an alert looks like, 42 km away, closest in 6 min (8 km)",
+  "Nei: ingen posisjon mottatt": "No: no position received", "Nei: posisjonen er eldre enn 30 s": "No: position older than 30 s",
+  "Nei: filtrert som dekodingsfeil (over 600 km)": "No: filtered as a decoding error (over 600 km)", "Ja": "Yes",
+  "Får ikke kontakt med dump1090.": "Cannot reach the receiver.", "Ingen fly akkurat nå.": "No aircraft right now.",
+  "Ingen kontakt med dump1090. Er den startet?": "No contact with the receiver. Is it running?",
+  "lengste rekkevidde ": "longest range", "ingen pos.": "no pos.", "bakken": "ground", "Ingen varsler ennå.": "No alerts yet.", "Samler data.": "Collecting data.",
+  "Rute": "Route", "Henter ...": "Loading ...", "ukjent": "unknown", "Fra": "From", "Til": "To",
+  "Landet": "Landed", "Avgått": "Departed", "Ny tid": "New time", "Kansellert": "Cancelled", "Ny info": "New info",
+  "Forsinket": "Delayed", "Planlagt": "Scheduled", "Ank.": "Arr.", "Avg.": "Dep.", "Bånd": "Belt",
+  "Henter bilde ...": "Loading photo ...", "Ingen bilde funnet": "No photo found", "spor": "track", "Ukjent flytype": "Unknown aircraft type",
+  "Høyde": "Altitude", "Stigning": "Climb", "Fart": "Speed", "flatt": "level", "(militært, fra nettjeneste)": "(military, from web service)",
+  "nettdata": "web data", "nett": "web", "Fra nettjeneste, ikke fra antennen din": "From a web service, not from your antenna",
+  "Zoom inn på flyplassen med rullebaner og innflyging": "Zoom in on the airport with runways and approaches",
+};
+const T = k => (NO ? k : (EN[k] ?? k));
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = n => Math.round(n).toLocaleString(LOC);
+const COLORS = { red: "#ff5a5a", amber: "#ffb547", info: "#6cc8ff", none: "#4dffa6", net: "#c08cff" };
+const RANGES = [25, 50, 100, 200, 400];
+let solaView = false;  // true: the radar is centred on the configured airport (12 km radius) instead of your antenna
+const AIRPORT = CFG.airport;            // from data/airport.json (made by setup.py), or null
+const SOLA_RWY = AIRPORT ? AIRPORT.runways : [];
+function translateStatic() {
+  if (NO) return;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const t = n.nodeValue.trim();
+    if (t && EN[t]) n.nodeValue = n.nodeValue.replace(t, EN[t]);
+  }
+  document.querySelectorAll("[title]").forEach(el => { if (EN[el.title]) el.title = EN[el.title]; });
+}
+translateStatic();
+const SWEEP_S = 6;
+
+let state = { aircraft: [] }, map = { coast: [], airports: [] };
+let range = Number(localStorage.getItem("range")) || 200;
+let selected = null, hits = [], lastList = "";
+let alertsSeenT = null, soundOn = localStorage.getItem("sound") === "1", notifyOn = localStorage.getItem("notify") === "1";
+const baseTitle = document.title;
+let extOn = localStorage.getItem("ext") !== "0";
+const external = () => (extOn ? state.external || [] : []);
+const canvas = $("c"), ctx = canvas.getContext("2d");
+
+$("ranges").innerHTML = RANGES.map(r => `<button data-r="${r}">${r} km</button>`).join(" ")
+  + (AIRPORT && AIRPORT.runways.length ? ` <button data-sola="1" title="${esc(T("Zoom inn på flyplassen med rullebaner og innflyging"))}">${esc(AIRPORT.iata || AIRPORT.icao)}</button>` : "");
+function markRange() { document.querySelectorAll("#ranges button").forEach(b => b.classList.toggle("on", b.dataset.sola ? solaView : (!solaView && Number(b.dataset.r) === range))); }
+$("ranges").onclick = e => {
+  if (e.target.dataset.sola) { solaView = !solaView; if (solaView) range = 12; else range = Number(localStorage.getItem("range")) || 50; markRange(); return; }
+  const r = Number(e.target.dataset.r); if (r) { solaView = false; range = r; localStorage.setItem("range", r); markRange(); }
+};
+markRange();
+
+fetch("/map.json").then(r => r.json()).then(m => map = m);
+
+async function poll() {
+  try {
+    state = await (await fetch("/api/state")).json();
+    renderPanels();
+  } catch { state = { ...state, ok: false, aircraft: [] }; renderStatus(); }
+  setTimeout(poll, 1000);
+}
+
+let audioCtx = null;
+function beep(level) {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const seq = level === "red" ? [880, 660, 880, 660] : level === "amber" ? [660, 880] : [740];
+    seq.forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + i * 0.18;
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + 0.17);
+    });
+  } catch {}
+}
+function paintButtons() {
+  $("btnSound").textContent = soundOn ? T("Lyd på") : T("Lyd av"); $("btnSound").classList.toggle("on", soundOn);
+  $("btnNotify").textContent = notifyOn ? T("Popup på") : T("Popup av"); $("btnNotify").classList.toggle("on", notifyOn);
+  $("btnExt").classList.toggle("on", extOn);
+}
+$("btnSound").onclick = () => { soundOn = !soundOn; localStorage.setItem("sound", soundOn ? "1" : "0"); paintButtons(); if (soundOn) beep("info"); };
+$("btnNotify").onclick = async () => {
+  if (!notifyOn && "Notification" in window && Notification.permission !== "granted") await Notification.requestPermission();
+  notifyOn = !notifyOn && "Notification" in window && Notification.permission === "granted";
+  localStorage.setItem("notify", notifyOn ? "1" : "0"); paintButtons();
+};
+$("btnTest").onclick = () => announce({ t: Date.now() / 1000, hex: "TEST", flight: "TEST123", level: "amber", text: T("Testvarsel: militært fly"), detail: T("Slik ser et varsel ut, 42 km unna, nærmest om 6 min (8 km)") });
+$("btnExt").onclick = () => { extOn = !extOn; localStorage.setItem("ext", extOn ? "1" : "0"); paintButtons(); };
+paintButtons();
+
+function announce(a) {
+  const when = new Date(a.t * 1000).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
+  const el = document.createElement("div");
+  el.className = `toast ${a.level}`;
+  el.innerHTML = `<b>${esc(a.text)}, ${esc(a.flight || a.hex)}</b><small>${esc(a.detail)} <span style="float:right">${when}</span></small>`;
+  el.onclick = () => { selected = a.hex; el.remove(); renderPanels(); };
+  $("toasts").prepend(el);
+  while ($("toasts").children.length > 4) $("toasts").lastChild.remove();
+  if (a.level !== "red") setTimeout(() => el.remove(), 20000);
+  beep(a.level);
+  if (document.hidden) document.title = `(!) ${a.text}`;
+  if (notifyOn && Notification.permission === "granted") {
+    new Notification(`${a.text}: ${a.flight || a.hex}`, { body: a.detail, tag: `${a.hex}-${a.text}`, requireInteraction: a.level === "red" });
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = baseTitle; });
+
+function checkAlerts() {
+  const list = state.alerts || [];
+  const newest = list.reduce((m, a) => Math.max(m, a.t), 0);
+  if (alertsSeenT === null) { alertsSeenT = newest; return; }  // gamle varsler vises ikke som popup ved innlasting
+  list.filter(a => a.t > alertsSeenT && a.kind !== "record").sort((a, b) => a.t - b.t).forEach(announce);
+  alertsSeenT = Math.max(alertsSeenT, newest);
+}
+
+let rawOpen = false, rawJson = false, rawTimer = null;
+function rawWhy(a) {
+  if (a.lat == null || a.lon == null) return T("Nei: ingen posisjon mottatt");
+  if ((a.seen_pos ?? 99) >= 30) return T("Nei: posisjonen er eldre enn 30 s");
+  const km = state.aircraft.find(x => x.hex === (a.hex || "").toUpperCase().replace("~", ""))?.km;
+  if (km == null) return T("Nei: filtrert som dekodingsfeil (over 600 km)");
+  return "Ja";
+}
+async function pollRaw() {
+  if (!rawOpen) return;
+  try {
+    const d = await (await fetch("/api/raw")).json();
+    const list = d.aircraft || [];
+    $("rawInfo").textContent = (NO ? `${list.length} fly, ${(d.messages ?? 0).toLocaleString(LOC)} meldinger totalt, oppdatert ${new Date().toLocaleTimeString(LOC)}` : `${list.length} aircraft, ${(d.messages ?? 0).toLocaleString(LOC)} messages in total, updated ${new Date().toLocaleTimeString(LOC)}`);
+    const v = x => (x == null ? "–" : x);
+    $("rawRows").innerHTML = list.map(a => {
+      const why = rawWhy(a);
+      return `<tr><td>${esc(a.hex)}</td><td>${esc((a.flight || "").trim() || "–")}</td><td>${v(a.squawk)}</td><td>${v(a.altitude)}</td><td>${v(a.speed)}</td><td>${v(a.track)}</td>
+      <td>${a.lat != null ? a.lat.toFixed(4) : "–"}</td><td>${a.lon != null ? a.lon.toFixed(4) : "–"}</td><td>${v(a.seen)}</td><td>${v(a.seen_pos)}</td><td>${v(a.messages)}</td><td>${v(a.rssi)}</td>
+      <td class="${why === "Ja" ? "why" : "hid"}">${esc(why === "Ja" ? T("Ja") : why)}</td></tr>`;
+    }).join("") || `<tr><td colspan="13" class="why">${T("Ingen fly akkurat nå.")}</td></tr>`;
+    if (rawJson) $("rawJson").textContent = JSON.stringify(d, null, 1);
+  } catch { $("rawInfo").textContent = T("Får ikke kontakt med dump1090."); }
+  rawTimer = setTimeout(pollRaw, 1000);
+}
+function setRaw(open) {
+  rawOpen = open; $("raw").classList.toggle("open", open); $("btnRaw").classList.toggle("on", open);
+  clearTimeout(rawTimer); if (open) pollRaw();
+}
+$("btnRaw").onclick = () => setRaw(!rawOpen);
+$("rawClose").onclick = () => setRaw(false);
+$("rawToggle").onclick = () => {
+  rawJson = !rawJson; $("rawToggle").textContent = rawJson ? T("Vis tabell") : T("Vis JSON");
+  $("rawJson").style.display = rawJson ? "block" : "none"; $("rawBody").querySelector("table").style.display = rawJson ? "none" : "";
+  if (rawOpen) { clearTimeout(rawTimer); pollRaw(); }
+};
+
+function renderStatus() {
+  const s = $("status");
+  s.textContent = state.ok ? (NO ? `Mottar data, ${state.aircraft.length} fly` : `Receiving data, ${state.aircraft.length} aircraft`) : T("Ingen kontakt med dump1090. Er den startet?");
+  s.classList.toggle("down", !state.ok);
+}
+
+function renderPanels() {
+  renderStatus();
+  if (!state.ok) return;
+  checkAlerts();
+  $("tNow").textContent = state.aircraft.length;
+  $("tToday").textContent = state.uniqueToday ?? 0;
+  const rec = state.record;
+  $("tRange").textContent = `${num(rec?.km ?? 0)} km`;
+  $("tRangeSub").textContent = rec?.km ? (NO ? `rekord: ${rec.flight}, ${rec.day}` : `record: ${rec.flight}, ${rec.day}`) : T("lengste rekkevidde");
+  $("tRate").textContent = num(state.msgRate ?? 0);
+
+  const rows = [...state.aircraft, ...external().map(e => ({ ...e, ext: true, level: "amber" }))].sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9));
+  $("list").innerHTML = rows.map(a => `<tr data-hex="${esc(a.hex)}" class="${a.level || ""} ${a.ext ? "ext" : ""} ${a.km == null ? "nopos" : ""} ${a.hex === selected ? "sel" : ""}">
+    <td>${esc(a.flight || a.hex)}${a.ext ? ' <small title="${T("Fra nettjeneste, ikke fra antennen din")}" style="color:var(--violet)">${T("nett")}</small>' : ""}</td><td>${esc(a.typecode || "?")}</td>
+    <td>${a.ground ? T("bakken") : a.alt != null ? num(a.alt) : "–"}</td>
+    <td>${a.speed != null ? num(a.speed * 1.852) : "–"}</td>
+    <td>${a.km != null ? num(a.km) + " km" : T("ingen pos.")}${a.inbound ? ` <span class="inb" title="${NO ? "Nærmest om" : "Closest in"} ${num(a.inbound.min)} min, ${a.inbound.cpa} km ${NO ? "unna" : "away"}">→ ${num(a.inbound.min)} min</span>` : ""}</td></tr>`).join("");
+
+  renderDetail();
+
+  $("alerts").innerHTML = (state.alerts || []).map(a => {
+    const t = new Date(a.t * 1000).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
+    return `<div class="alert ${esc(a.level)}" data-hex="${esc(a.hex)}"><time>${t}</time><div><b>${esc(a.text)}</b> ${esc(a.flight || a.hex)}<small>${esc(a.detail)}</small></div></div>`;
+  }).join("") || `<div class="hint">${T("Ingen varsler ennå.")}</div>`;
+
+  const types = state.types || [], top = types[0]?.n || 1;
+  $("types").innerHTML = types.map(t => `<div class="bar"><span>${esc(t.type)}</span><div style="width:${t.n / top * 100}%"></div><span>${t.n}</span></div>`).join("")
+    || `<div class="hint" style="padding:0">${T("Samler data.")}</div>`;
+}
+
+const routeCache = {};
+function routeHtml(cs) {
+  const r = routeCache[cs];
+  if (r === undefined) return `<div class="route"><span>${T("Rute")}</span>${T("Henter ...")}</div>`;
+  if (!r) return `<div class="route"><span>${T("Rute")}</span>${T("ukjent")}</div>`;
+  const ap = x => `${esc(x.location || x.name)} <b>${esc(x.iata || x.icao)}</b>`;
+  const from = r[0], to = r[r.length - 1];
+  return `<div class="route"><span>${T("Fra")}</span>${ap(from)}</div><div class="route"><span>${T("Til")}</span>${ap(to)}</div>`;
+}
+function loadRoute(a) {
+  const cs = (a.flight || "").trim().toUpperCase();
+  if (cs.length < 4 || routeCache[cs] !== undefined) return cs;
+  routeCache[cs] = undefined;
+  fetch(`https://vrs-standing-data.adsb.lol/routes/${cs.slice(0, 2)}/${encodeURIComponent(cs)}.json`)
+    .then(r => r.ok ? r.json() : null).then(j => { routeCache[cs] = j && j._airports && j._airports.length >= 2 ? j._airports : null; })
+    .catch(() => { routeCache[cs] = null; });
+  return cs;
+}
+// Avinor: ruteflyets status (gate, planlagt/ny tid, forsinket) for norske flyplasser. Kallesignal (ICAO) -> flynummer (IATA).
+const IATA = { NOZ: "DY", NSZ: "DY", SAS: "SK", SCW: "SK", WIF: "WF", KLM: "KL", DLH: "LH", FIN: "AY", BAW: "BA", RYR: "FR", WZZ: "W6", EZY: "U2", LOT: "LO", THY: "TK", AFR: "AF", SWR: "LX", DAT: "SN", ICE: "FI", EIN: "EI", NAX: "DY" };
+const avinorCache = {};
+const STATUS = { A: T("Landet"), D: T("Avgått"), E: T("Ny tid"), C: T("Kansellert"), N: T("Ny info") };
+const hhmm = s => s ? new Date(s).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }) : "–";
+function avinorHtml(cs) {
+  const m = /^([A-Z]{3})(\d{1,4})[A-Z]?$/.exec(cs), r = routeCache[cs];
+  if (!CFG.avinor || !m || !IATA[m[1]] || !r) return "";
+  const id = IATA[m[1]] + m[2];
+  const no = [r[0], r[r.length - 1]].filter(x => x.countryiso2 === "NO" && x.iata);
+  let rows = "";
+  for (const ap of no) {
+    const list = avinorCache[ap.iata];
+    if (list === undefined) {
+      avinorCache[ap.iata] = null;
+      fetch("/api/avinor?airport=" + ap.iata).then(r => r.json()).then(j => { avinorCache[ap.iata] = j; }).catch(() => { avinorCache[ap.iata] = []; });
+      rows += `<div class="route"><span>Avinor</span>Henter ...</div>`; continue;
+    }
+    if (!list) { rows += `<div class="route"><span>Avinor</span>Henter ...</div>`; continue; }
+    const f = list.find(x => x.id === id);
+    if (!f) continue;
+    const arr = f.dir === "A";
+    const nyTid = f.statusTime && f.statusTime !== f.sched ? ` → ${hhmm(f.statusTime)}` : "";
+    rows += `<div class="route"><span>${arr ? T("Ank.") : T("Avg.")}</span>${esc(ap.iata)} ${hhmm(f.sched)}${nyTid} <b>${esc(STATUS[f.status] || (f.delayed ? T("Forsinket") : T("Planlagt")))}</b></div>`
+      + (f.gate ? `<div class="route"><span>Gate</span>${esc(f.gate)}</div>` : "") + (f.belt ? `<div class="route"><span>${T("Bånd")}</span>${esc(f.belt)}</div>` : "");
+  }
+  return rows;
+}
+const photoCache = {};
+let cardHex = null;
+function showPhoto(hex) {
+  const box = $("cardPhoto"), p = photoCache[hex];
+  if (p === undefined) { box.textContent = T("Henter bilde ..."); return; }
+  box.innerHTML = p && p.src
+    ? `<a href="${esc(p.link || "#")}" target="_blank" rel="noopener" style="display:contents"><img src="${esc(p.src)}" alt=""></a>${p.by ? `<small>© ${esc(p.by)}</small>` : ""}`
+    : T("Ingen bilde funnet");
+}
+function renderCard(a, row, vr) {
+  $("card").classList.add("on");
+  if (cardHex !== a.hex) {
+    cardHex = a.hex;
+    showPhoto(a.hex);
+    if (photoCache[a.hex] === undefined)
+      fetch("https://api.planespotters.net/pub/photos/hex/" + encodeURIComponent(a.hex.toLowerCase())).then(r => r.json())
+        .then(j => { const ph = (j.photos || [])[0]; photoCache[a.hex] = ph ? { src: ph.thumbnail_large.src, link: ph.link, by: ph.photographer } : {}; if (cardHex === a.hex) showPhoto(a.hex); })
+        .catch(() => { photoCache[a.hex] = {}; if (cardHex === a.hex) showPhoto(a.hex); });
+  }
+  $("cardBody").innerHTML = `<div class="big">${esc(a.flight || a.hex)} <a href="https://globe.adsbexchange.com/?icao=${esc(a.hex.toLowerCase())}" target="_blank" rel="noopener">${T("spor")}</a></div>
+    <div>${esc(a.model || a.typecode || T("Ukjent flytype"))}${a.operator ? ", " + esc(a.operator) : ""}</div>
+    ${(() => { const cs = loadRoute(a); return cs.length >= 4 ? routeHtml(cs) + avinorHtml(cs) : ""; })()}
+    <div class="grid">${row("Reg.", a.reg || "?")}${row(T("Avstand"), a.km != null ? num(a.km) + " km" : "–")}${row(T("Høyde"), a.alt != null ? num(a.alt) + " ft" : "–")}${row(T("Stigning"), vr)}
+    ${row(T("Fart"), a.speed != null ? num(a.speed * 1.852) + (NO ? " km/t" : " km/h") : "–")}${row(T("Kurs"), a.track != null ? a.track + "°" : "–")}</div>`;
+}
+// Optional radio links from config.json ("atc_links"): opens each in a small window (LiveATC blocks embedding).
+$("atcLinks").innerHTML = (CFG.atcLinks || []).map((l, i) => `<button data-i="${i}" title="${esc(l.url)}">${esc(l.label)}</button>`).join(" ");
+$("atcLinks").onclick = e => { const l = (CFG.atcLinks || [])[e.target.dataset.i]; if (l) window.open(l.url, "atc" + e.target.dataset.i, "width=460,height=420"); };
+if (!CFG.militaryFeed) { $("btnExt").style.display = "none"; extOn = false; }
+$("cardX").onclick = () => { selected = null; cardHex = null; renderPanels(); };
+
+function renderDetail() {
+  const a = state.aircraft.find(x => x.hex === selected) || external().find(x => x.hex === selected);
+  if (!a) { $("detail").innerHTML = `<div class="hint">${T("Klikk på et fly på radaren eller i listen.")}</div>`; $("card").classList.remove("on"); return; }
+  const row = (k, v) => `<div><span>${k}</span>${esc(v ?? "–")}</div>`;
+  const vr = a.vr ? `${a.vr > 0 ? "+" : ""}${num(a.vr)} ft/min` : T("flatt");
+  renderCard(a, row, vr);
+  $("detail").innerHTML = `<div class="big">${esc(a.flight || a.hex)} <a href="https://globe.adsbexchange.com/?icao=${esc(a.hex.toLowerCase())}" target="_blank" rel="noopener">${T("spor")}</a></div>
+    <div>${esc(a.model || a.typecode || T("Ukjent flytype"))}${a.operator ? ", " + esc(a.operator) : ""}${a.model === undefined ? " " + T("(militært, fra nettjeneste)") : ""}</div>
+    <div class="grid">${row("Reg.", a.reg || "?")}${row("ICAO", a.hex)}${row(T("Høyde"), a.alt != null ? num(a.alt) + " ft" : "–")}${row(T("Stigning"), vr)}
+    ${row(T("Fart"), a.speed != null ? num(a.speed * 1.852) + (NO ? " km/t" : " km/h") : "–")}${row(T("Kurs"), a.track != null ? a.track + "°" : "–")}
+    ${row("Squawk", a.squawk)}${row("Signal", a.rssi != null ? a.rssi + " dBFS" : T("nettdata"))}</div>`;
+}
+
+$("alerts").onclick = e => { const d = e.target.closest(".alert"); if (d) { selected = d.dataset.hex; renderPanels(); } };
+$("list").onclick = e => { const tr = e.target.closest("tr"); if (tr) { selected = tr.dataset.hex; renderPanels(); } };
+canvas.onclick = e => {
+  const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  let best = null, bd = 22;
+  for (const h of hits) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h.hex; } }
+  selected = best; renderPanels();
+};
+
+function project(lat, lon, g) {
+  const [lat0, lon0] = solaView ? [AIRPORT.lat, AIRPORT.lon] : state.home;
+  const dx = (lon - lon0) * Math.cos(lat0 * Math.PI / 180) * 111.32;
+  const dy = (lat - lat0) * 110.57;
+  return [g.cx + dx * g.s, g.cy - dy * g.s];
+}
+
+function draw(ms) {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const R = Math.min(w, h) / 2 - 44, g = { cx: w / 2, cy: h / 2 + 10, s: R / range };
+  if (R < 40) { requestAnimationFrame(draw); return; }
+  const { cx, cy } = g;
+
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.fillStyle = "#08110e"; ctx.fill();
+  ctx.clip();
+
+  if (state.home) {
+    ctx.strokeStyle = "rgba(90,150,125,.5)"; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const line of map.coast) {
+      line.forEach(([lon, lat], i) => { const [x, y] = project(lat, lon, g); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    }
+    ctx.stroke();
+
+    const polar = state.polar || {}, bins = Object.keys(polar).length;
+    if (bins > 2) {
+      ctx.beginPath();
+      for (let i = 0; i < 72; i++) {
+        const km = polar[i] || 0, a = (i * 5 + 2.5 - 90) * Math.PI / 180;
+        const x = cx + Math.cos(a) * km * g.s, y = cy + Math.sin(a) * km * g.s;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(77,255,166,.05)"; ctx.fill();
+      ctx.strokeStyle = "rgba(77,255,166,.28)"; ctx.stroke();
+    }
+
+    ctx.font = "10px " + getComputedStyle(document.body).getPropertyValue("--mono");
+    for (const ap of map.airports) {
+      const [x, y] = project(ap.lat, ap.lon, g);
+      if (Math.hypot(x - cx, y - cy) > R) continue;
+      ctx.strokeStyle = ctx.fillStyle = "rgba(160,190,178,.6)";
+      ctx.strokeRect(x - 2, y - 2, 4, 4);
+      if (range <= 200) ctx.fillText(ap.iata, x + 5, y + 3);
+    }
+  }
+
+  // Runways with extended approach lines (20 km, tick every 5 km)
+  if (state.home) {
+    ctx.font = "10px " + getComputedStyle(document.body).getPropertyValue("--mono");
+    const ends = [];
+    for (const rw of SOLA_RWY) {
+      const a = project(rw.a[0], rw.a[1], g), b = project(rw.b[0], rw.b[1], g);
+      ctx.strokeStyle = "rgba(220,235,228,.9)"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.lineWidth = 1;
+      ends.push({ p: rw.a, n: rw.na, hdg: rw.hdg }, { p: rw.b, n: rw.nb, hdg: (rw.hdg + 180) % 360 });
+    }
+    for (const e of ends) {
+      const br = (e.hdg + 180) % 360 * Math.PI / 180, dLat = Math.cos(br) / 110.57, dLon = Math.sin(br) / (Math.cos(e.p[0] * Math.PI / 180) * 111.32);
+      const [x0, y0] = project(e.p[0], e.p[1], g), [x1, y1] = project(e.p[0] + dLat * 20, e.p[1] + dLon * 20, g);
+      ctx.strokeStyle = "rgba(255,200,90,.45)"; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+      const ang = Math.atan2(y1 - y0, x1 - x0);
+      for (let k = 5; k <= 20; k += 5) {
+        const px = x0 + (x1 - x0) * k / 20, py = y0 + (y1 - y0) * k / 20;
+        ctx.beginPath(); ctx.moveTo(px - Math.sin(ang) * 4, py + Math.cos(ang) * 4); ctx.lineTo(px + Math.sin(ang) * 4, py - Math.cos(ang) * 4); ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(255,200,90,.9)"; ctx.fillText(e.n, x0 + Math.cos(ang) * 14 - 6, y0 + Math.sin(ang) * 14 + 3);
+    }
+  }
+
+  // Sweep with afterglow
+  const sweep = ((ms / 1000) % SWEEP_S) / SWEEP_S * Math.PI * 2;
+  const start = sweep - Math.PI / 2;
+  const grad = ctx.createConicGradient(start - Math.PI * 0.55, cx, cy);
+  grad.addColorStop(0, "rgba(77,255,166,0)");
+  grad.addColorStop(0.275, "rgba(77,255,166,.16)");
+  grad.addColorStop(0.2751, "rgba(77,255,166,0)");
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, start - Math.PI * 0.55, start); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(77,255,166,.65)";
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(start) * R, cy + Math.sin(start) * R); ctx.stroke();
+
+  // Rings and compass
+  ctx.strokeStyle = "rgba(77,255,166,.16)";
+  ctx.fillStyle = "rgba(77,255,166,.55)";
+  ctx.font = "11px " + getComputedStyle(document.body).getPropertyValue("--mono");
+  for (let i = 1; i <= 4; i++) {
+    const r = R * i / 4;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillText(`${range * i / 4}`, cx + 4, cy - r + 12);
+  }
+  ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
+
+  // Fly
+  hits = [];
+  if (state.home) {
+    for (const a of state.aircraft) {
+      if (a.lat == null) continue;
+      const [x, y] = project(a.lat, a.lon, g);
+      if (Math.hypot(x - cx, y - cy) > R) continue;
+      const color = COLORS.none, isSel = a.hex === selected;
+      hits.push({ x, y, hex: a.hex });
+
+      const n = a.trail.length;
+      for (let i = 1; i < n; i++) {
+        const [x1, y1] = project(a.trail[i - 1][0], a.trail[i - 1][1], g), [x2, y2] = project(a.trail[i][0], a.trail[i][1], g);
+        ctx.strokeStyle = color; ctx.globalAlpha = 0.08 + 0.5 * i / n;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+
+      // The blip lights up when the sweep passes
+      const ang = (a.brg ?? 0) * Math.PI / 180;
+      const since = ((sweep - ang) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) / (Math.PI * 2);
+      const glow = 1 - since;
+      ctx.globalAlpha = 1;
+      ctx.save();
+      ctx.translate(x, y);
+      if (glow > 0.6 || isSel) {
+        ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.fillStyle = color; ctx.globalAlpha = isSel ? 0.22 : (glow - 0.6) * 0.7; ctx.fill(); ctx.globalAlpha = 1;
+      }
+      if (a.level) { ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.strokeStyle = COLORS[a.level]; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1; }
+      ctx.rotate((a.track ?? 0) * Math.PI / 180);
+      ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(5, 6); ctx.lineTo(0, 3); ctx.lineTo(-5, 6); ctx.closePath();
+      ctx.fillStyle = color; ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = color;
+      ctx.font = "12px " + getComputedStyle(document.body).getPropertyValue("--mono");
+      ctx.fillText(a.flight || a.hex, x + 11, y - 3);
+      ctx.fillStyle = "rgba(213,230,223,.65)";
+      ctx.font = "10px " + getComputedStyle(document.body).getPropertyValue("--mono");
+      const fl = a.ground ? T("bakken") : a.alt != null ? `FL${String(Math.round(a.alt / 100)).padStart(3, "0")}` : "";
+      ctx.fillText(`${fl} ${a.typecode || ""}`.trim(), x + 11, y + 9);
+    }
+  }
+  // Military aircraft from the web: open diamonds, to tell them apart from what your antenna hears
+  if (state.home) {
+    for (const e of external()) {
+      const [x, y] = project(e.lat, e.lon, g);
+      if (Math.hypot(x - cx, y - cy) > R) continue;
+      hits.push({ x, y, hex: e.hex });
+      const isSel = e.hex === selected;
+      ctx.save();
+      ctx.translate(x, y);
+      if (isSel) { ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fillStyle = COLORS.net; ctx.globalAlpha = 0.22; ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.strokeStyle = COLORS.amber; ctx.lineWidth = 2; ctx.stroke();
+      ctx.rotate((e.track ?? 0) * Math.PI / 180);
+      ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(5, 6); ctx.lineTo(0, 3); ctx.lineTo(-5, 6); ctx.closePath();
+      ctx.fillStyle = COLORS.net; ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = COLORS.net;
+      ctx.font = "12px " + getComputedStyle(document.body).getPropertyValue("--mono");
+      ctx.fillText(e.flight || e.hex, x + 11, y - 3);
+      ctx.fillStyle = "rgba(192,140,255,.7)";
+      ctx.font = "10px " + getComputedStyle(document.body).getPropertyValue("--mono");
+      const fl = e.ground ? T("bakken") : e.alt != null ? `FL${String(Math.round(e.alt / 100)).padStart(3, "0")}` : "";
+      ctx.fillText(`${fl} ${e.typecode || ""} nett`.trim(), x + 11, y + 9);
+      ctx.lineWidth = 1;
+    }
+  }
+  ctx.restore();
+
+  // Hjemposisjon og ytterkant
+  ctx.fillStyle = "#4dffa6";
+  ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(77,255,166,.45)";
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = "rgba(77,255,166,.75)";
+  ctx.font = "12px " + getComputedStyle(document.body).getPropertyValue("--mono");
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  (NO ? [["N", 0], ["Ø", 90], ["S", 180], ["V", 270]] : [["N", 0], ["E", 90], ["S", 180], ["W", 270]]).forEach(([l, d]) => {
+    const a = (d - 90) * Math.PI / 180;
+    ctx.fillText(l, cx + Math.cos(a) * (R + 16), cy + Math.sin(a) * (R + 16));
+  });
+  ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
+
+  requestAnimationFrame(draw);
+}
+
+poll();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

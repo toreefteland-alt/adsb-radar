@@ -1,0 +1,11 @@
+{
+  "language": "en",
+  "receiver_url": "http://localhost:8080",
+  "home": null,
+  "port": 8090,
+  "bind": "127.0.0.1",
+  "airport": null,
+  "avinor": false,
+  "military_feed": true,
+  "atc_links": []
+}

@@ -1,0 +1,161 @@
+# ADS-B Radar screen / Radarskjerm for ADS-B
+
+**English** first, **norsk** lenger ned.
+
+---
+
+## English
+
+A small, self-hosted radar screen for your own ADS-B receiver (RTL-SDR + dump1090 / readsb / dump1090-fa / tar1090).
+It runs on your own PC, reads the aircraft list from your receiver and shows it on a classic radar scope.
+
+### Features
+- Radar scope with coastline, airports, sweep, trails and range rings, plus a coverage polygon that grows as you collect data.
+- Aircraft list with callsign, type, altitude, speed and distance; click an aircraft for details.
+- **Photo, route (from/to) and details card** for the selected aircraft (photos: planespotters.net, routes: adsb.lol).
+- Alerts (browser popup + sound) for emergency squawks, military aircraft, helicopters/ambulance, rare types and aircraft heading towards you.
+- Statistics: aircraft today, record range, aircraft types, messages per second.
+- Optional **airport view**: runways and 20 km extended approach lines for one airport of your choice, with a zoom button.
+- Optional **military aircraft from the web** (adsb.lol) that your antenna cannot hear.
+- Optional **Norwegian airport flight status** (Avinor: scheduled/new time, gate, belt).
+- Optional buttons that open radio links (e.g. LiveATC) in a small window.
+- English or Norwegian user interface.
+
+### What you need
+- An ADS-B receiver that exposes `aircraft.json` over HTTP, e.g. dump1090-fa, readsb or tar1090 (`http://<receiver>/data/aircraft.json`).
+  If your receiver does not serve it, see "Serving the data from a Raspberry Pi" below.
+- Python 3.8 or newer on the PC that runs the radar. No extra Python packages are needed.
+- Internet access for the one-time setup (about 20 MB) and for photos, routes and the optional web services.
+
+### Quick start
+1. Copy `config.example.json` to `config.json` and edit it (see the table below). At minimum set `receiver_url`.
+2. Run the one-time setup, which downloads the map, an aircraft registry and (optionally) your airport's runways:
+   ```
+   python setup.py
+   ```
+3. Start the radar and open <http://localhost:8090>:
+   ```
+   python server.py        (or double-click start.bat on Windows, ./start.sh on Linux/macOS)
+   ```
+
+### config.json
+| Key | Meaning | Default |
+|---|---|---|
+| `language` | `"en"` or `"no"` | `"en"` |
+| `receiver_url` | Base URL of your receiver, without a trailing slash. The radar reads `<url>/data/aircraft.json` and `<url>/data/receiver.json`. | `http://localhost:8080` |
+| `home` | `[lat, lon]` of your antenna. `null` = use the position the receiver reports. | `null` |
+| `port` | Port of the radar page | `8090` |
+| `bind` | Address to listen on. `127.0.0.1` = only this PC. Use `0.0.0.0` to open it to your whole network (no login!). | `127.0.0.1` |
+| `airport` | ICAO code (e.g. `"ENZV"`) for the runway/approach view and zoom button, or `null` | `null` |
+| `avinor` | `true` shows Avinor flight status for Norwegian airports | `false` |
+| `military_feed` | `true` shows military aircraft from adsb.lol | `true` |
+| `atc_links` | List of `{"label": "...", "url": "..."}` buttons that open a link in a small window | `[]` |
+
+You can also set the receiver with the environment variable `DUMP1090_URL`. After changing `airport` or `home`, run `python setup.py` again.
+
+### Serving the data from a Raspberry Pi
+If your receiver software has no web server, this serves the JSON files read-only on port 8080 (anyone on your network can read them):
+```
+sudo mkdir -p /srv/adsb && sudo ln -sfn /run/readsb /srv/adsb/data      # use /run/dump1090-fa for dump1090-fa
+python3 -m http.server 8080 --directory /srv/adsb --bind 0.0.0.0        # or make it a systemd service
+```
+Then set `"receiver_url": "http://<pi-address>:8080"`.
+
+### Privacy and safety
+- Your antenna position is only used on your PC. Nothing is uploaded. The photo and route lookups send only the aircraft's ICAO code or callsign; the military feed downloads the whole world list and filters it locally.
+- Do not expose the radar to the internet: it shows roughly where you live. `bind` defaults to this PC only.
+- This is a hobby tool. **Never use it for navigation or anything safety-critical.** Routes are airline schedules and may not match the actual flight.
+- Listening to aircraft radio may be regulated where you live. The radio buttons only open links to third-party sites.
+
+### Data sources (downloaded or queried at run time, not included)
+- [Natural Earth](https://www.naturalearthdata.com/) coastline (public domain), [OurAirports](https://ourairports.com/data/) airports and runways (public domain).
+- [tar1090-db](https://github.com/wiedehopf/tar1090-db) aircraft registry.
+- [adsb.lol](https://adsb.lol/) routes and military feed, [planespotters.net](https://www.planespotters.net/) photos (photos belong to their photographers and are linked back), [Avinor](https://avinor.no/) flight data.
+Please check the terms of each service before sharing or using the tool commercially. Be kind to these free services (the tool caches and rate-limits its requests).
+
+### Troubleshooting
+- **Black screen / "No contact with the receiver":** check `receiver_url` in a browser: `<url>/data/aircraft.json` must show JSON. Check the radar server is running.
+- **"Missing data files":** run `python setup.py`.
+- **Photos/routes missing:** needs internet; not all aircraft have a photo or route.
+
+### License
+MIT (see `LICENSE`). Data and services above have their own licenses.
+
+---
+
+## Norsk
+
+En liten radarskjerm du kjører selv, for din egen ADS-B-mottaker (RTL-SDR + dump1090 / readsb / dump1090-fa / tar1090).
+Den kjører på din egen PC, henter flylisten fra mottakeren og viser den på en klassisk radarskjerm.
+
+### Funksjoner
+- Radar med kystlinje, flyplasser, sveip, spor og avstandsringer, pluss en dekningsflate som vokser etter hvert som du samler data.
+- Flyliste med kallesignal, type, høyde, fart og avstand. Klikk på et fly for detaljer.
+- **Kort med bilde, rute (fra/til) og detaljer** for valgt fly (bilder fra planespotters.net, ruter fra adsb.lol).
+- Varsler (popup og lyd) for nødkoder, militærfly, helikopter/ambulanse, sjeldne typer og fly som er på vei mot deg.
+- Statistikk: fly i dag, rekordrekkevidde, flytyper og meldinger per sekund.
+- Valgfritt **flyplassvisning**: rullebaner og 20 km forlengede innflygingslinjer for en flyplass du velger, med zoomknapp.
+- Valgfritt **militærfly fra nettet** (adsb.lol) som antennen din ikke hører.
+- Valgfritt **flystatus for norske flyplasser** (Avinor: planlagt/ny tid, gate, bagasjebånd).
+- Valgfrie knapper som åpner radiolenker (for eksempel LiveATC) i et lite vindu.
+- Brukergrensesnitt på norsk eller engelsk.
+
+### Dette trenger du
+- En ADS-B-mottaker som deler `aircraft.json` over HTTP, for eksempel dump1090-fa, readsb eller tar1090 (`http://<mottaker>/data/aircraft.json`).
+  Deler ikke mottakeren den, se «Dele data fra en Raspberry Pi» under.
+- Python 3.8 eller nyere på PC-en som kjører radaren. Ingen ekstra Python-pakker trengs.
+- Internett til engangsoppsettet (ca. 20 MB) og til bilder, ruter og de valgfrie nettjenestene.
+
+### Kom i gang
+1. Kopier `config.example.json` til `config.json` og rediger den (se tabellen under). Sett som et minimum `receiver_url`, og `"language": "no"` for norsk.
+2. Kjør engangsoppsettet. Det laster ned kart, flyregister og (valgfritt) rullebanene til flyplassen din:
+   ```
+   python setup.py
+   ```
+3. Start radaren og åpne <http://localhost:8090>:
+   ```
+   python server.py        (eller dobbeltklikk start.bat på Windows, ./start.sh på Linux/macOS)
+   ```
+
+### config.json
+| Nøkkel | Betydning | Standard |
+|---|---|---|
+| `language` | `"no"` eller `"en"` | `"en"` |
+| `receiver_url` | Grunnadresse til mottakeren, uten skråstrek på slutten. Radaren leser `<url>/data/aircraft.json` og `<url>/data/receiver.json`. | `http://localhost:8080` |
+| `home` | `[breddegrad, lengdegrad]` for antennen. `null` = bruk posisjonen mottakeren oppgir. | `null` |
+| `port` | Port for radarsiden | `8090` |
+| `bind` | Adressen den lytter på. `127.0.0.1` = bare denne PC-en. `0.0.0.0` åpner for hele nettverket (uten innlogging!). | `127.0.0.1` |
+| `airport` | ICAO-kode (f.eks. `"ENZV"`) for rullebane- og innflygingsvisning og zoomknapp, eller `null` | `null` |
+| `avinor` | `true` viser Avinors flystatus for norske flyplasser | `false` |
+| `military_feed` | `true` viser militærfly fra adsb.lol | `true` |
+| `atc_links` | Liste med knapper `{"label": "...", "url": "..."}` som åpner en lenke i et lite vindu | `[]` |
+
+Du kan også sette mottakeren med miljøvariabelen `DUMP1090_URL`. Kjør `python setup.py` på nytt etter at du har endret `airport` eller `home`.
+
+### Dele data fra en Raspberry Pi
+Har ikke mottakerprogrammet din en webserver, deler dette JSON-filene skrivebeskyttet på port 8080 (alle på nettverket ditt kan lese dem):
+```
+sudo mkdir -p /srv/adsb && sudo ln -sfn /run/readsb /srv/adsb/data      # bruk /run/dump1090-fa for dump1090-fa
+python3 -m http.server 8080 --directory /srv/adsb --bind 0.0.0.0        # eller gjør det om til en systemd-tjeneste
+```
+Sett deretter `"receiver_url": "http://<pi-adresse>:8080"`.
+
+### Personvern og sikkerhet
+- Antenneposisjonen brukes bare på din PC. Ingenting lastes opp. Bilde- og ruteoppslag sender bare flyets ICAO-kode eller kallesignal. Militærlisten lastes ned for hele verden og filtreres lokalt.
+- Ikke åpne radaren mot internett: den viser omtrent hvor du bor. `bind` er som standard bare denne PC-en.
+- Dette er et hobbyverktøy. **Bruk det aldri til navigasjon eller noe sikkerhetskritisk.** Rutene er flyselskapenes rutetabeller og stemmer ikke alltid med flyet du ser.
+- Det kan finnes regler for å lytte til flyradio der du bor. Radioknappene åpner bare lenker til tredjepartssider.
+
+### Datakilder (lastes ned eller spørres underveis, ikke med i pakken)
+- [Natural Earth](https://www.naturalearthdata.com/) kystlinje (offentlig eiendom), [OurAirports](https://ourairports.com/data/) flyplasser og rullebaner (offentlig eiendom).
+- [tar1090-db](https://github.com/wiedehopf/tar1090-db) flyregister.
+- [adsb.lol](https://adsb.lol/) ruter og militærliste, [planespotters.net](https://www.planespotters.net/) bilder (bildene tilhører fotografene og lenkes tilbake), [Avinor](https://avinor.no/) flydata.
+Sjekk vilkårene til hver tjeneste før du deler eller bruker verktøyet kommersielt. Vær snill mot disse gratistjenestene (verktøyet bruker mellomlager og sparer på forespørslene).
+
+### Feilsøking
+- **Svart skjerm / «Ingen kontakt med mottakeren»:** sjekk `receiver_url` i en nettleser: `<url>/data/aircraft.json` må vise JSON. Sjekk at radarserveren kjører.
+- **«Missing data files»:** kjør `python setup.py`.
+- **Bilder/ruter mangler:** krever internett, og ikke alle fly har bilde eller rute.
+
+### Lisens
+MIT (se `LICENSE`). Dataene og tjenestene over har egne lisenser.
