@@ -30,6 +30,25 @@ It runs on your own PC, reads the aircraft list from your receiver and shows it 
 - Python 3.8 or newer on the PC that runs the radar. No extra Python packages are needed.
 - Internet access for the one-time setup (about 20 MB) and for photos, routes and the optional web services.
 
+### Antenna and hardware (example setup)
+The antenna matters far more than the software. This is the setup the radar is developed and tested with:
+
+| Part | Before | Now (upgraded) |
+|---|---|---|
+| Receiver stick | FlightAware RTL2832U USB stick (SMA female) | same stick |
+| Antenna | small magnet-mount helical kit antenna, outdoors | **external 1090 MHz roof antenna, 55 cm** (GIZONT, N female connector) |
+| Cable / adapter | directly on the stick | **N male to SMA male pigtail** to the stick |
+| Filter | none | optional FlightAware 1090 MHz filter (helps if strong mobile or TV signals are nearby) |
+| Computer | Windows PC with dump1090 | **Raspberry Pi 4 (DietPi + readsb) in the attic**, close to the antenna; the radar page runs on a PC and reads from the Pi over the network |
+| Range | about 160 km | not measured yet, will be added here |
+
+Tips:
+- Mount the antenna as high and free as possible, vertical, with a clear view to the horizon. Height beats almost everything else.
+- Keep the coax cable short (put the Pi and stick near the antenna, as above) and use a proper 50 ohm cable; at 1090 MHz a long thin cable loses much of the signal.
+- Check the connector types before you order: most outdoor antennas have an **N** connector, most RTL-SDR sticks **SMA**.
+- After changing the antenna, try the receiver gain again (e.g. readsb `--gain`), and watch *record range* and the coverage polygon in the radar to compare.
+- See [CHANGELOG.md](CHANGELOG.md) for when the setup changed.
+
 ### Quick start
 **On Windows? See the step-by-step [Windows guide](WINDOWS.md)** (USB driver, receiver program, one-click installer `install-windows.bat`).
 
@@ -112,6 +131,25 @@ Den kjører på din egen PC, henter flylisten fra mottakeren og viser den på en
   Deler ikke mottakeren den, se «Dele data fra en Raspberry Pi» under.
 - Python 3.8 eller nyere på PC-en som kjører radaren. Ingen ekstra Python-pakker trengs.
 - Internett til engangsoppsettet (ca. 20 MB) og til bilder, ruter og de valgfrie nettjenestene.
+
+### Antenne og maskinvare (eksempeloppsett)
+Antennen betyr mye mer enn programvaren. Dette er oppsettet radaren utvikles og testes med:
+
+| Del | Før | Nå (oppgradert) |
+|---|---|---|
+| Mottakerpinne | FlightAware RTL2832U USB-pinne (SMA hunn) | samme pinne |
+| Antenne | liten magnetfot-helixantenne fra sett, utendørs | **ekstern 1090 MHz takantenne, 55 cm** (GIZONT, N hunn-kontakt) |
+| Kabel / overgang | rett på pinnen | **N hann til SMA hann pigtail** til pinnen |
+| Filter | ingen | valgfritt FlightAware 1090 MHz-filter (hjelper hvis sterke mobil- eller TV-signaler er i nærheten) |
+| Datamaskin | Windows-PC med dump1090 | **Raspberry Pi 4 (DietPi + readsb) på loftet**, nær antennen; radarsiden kjører på en PC og leser fra Pi-en over nettverket |
+| Rekkevidde | ca. 160 km | ikke målt ennå, legges inn her |
+
+Tips:
+- Monter antennen så høyt og fritt som mulig, loddrett, med fri sikt mot horisonten. Høyde slår nesten alt annet.
+- Hold koaksialkabelen kort (sett Pi og pinne nær antennen, som over) og bruk ordentlig 50 ohm-kabel; ved 1090 MHz mister en lang, tynn kabel mye av signalet.
+- Sjekk kontakttypene før du bestiller: de fleste utendørsantenner har **N**-kontakt, de fleste RTL-SDR-pinner **SMA**.
+- Prøv forsterkningen (gain) på nytt etter antennebytte (f.eks. readsb `--gain`), og følg med på *rekordrekkevidde* og dekningsflaten i radaren for å sammenligne.
+- Se [CHANGELOG.md](CHANGELOG.md) for når oppsettet ble endret.
 
 ### Kom i gang
 **Bruker du Windows? Se [Windows-guiden](WINDOWS.md)** (USB-driver, mottakerprogram og installasjonshjelpen `install-windows.bat`).
