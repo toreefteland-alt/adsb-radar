@@ -40,7 +40,10 @@ The antenna matters far more than the software. This is the setup the radar is d
 | Cable / adapter | directly on the stick | **N male to SMA male pigtail** to the stick |
 | Filter | none | optional FlightAware 1090 MHz filter (helps if strong mobile or TV signals are nearby) |
 | Computer | Windows PC with dump1090 | **Raspberry Pi 4 (DietPi + readsb) in the attic**, close to the antenna; the radar page runs on a PC and reads from the Pi over the network |
-| Range | about 160 km | not measured yet, will be added here |
+| Range (last 24 h) | about 160 km | **max 449 km** (west, 260°); west/northwest 400-450 km, south 300-350 km, east about 90 km, northeast 55-75 km; **average 205 km** all around |
+| Traffic | 2-12 messages/s, 1-4 aircraft | about 39 messages/s, 25 aircraft in 15 minutes |
+
+Measured 2026-12-30 from the receiver's range outline. The new antenna currently hangs in a west-facing attic window, which explains the weak east side; mounting it on the roof should even this out.
 
 Tips:
 - Mount the antenna as high and free as possible, vertical, with a clear view to the horizon. Height beats almost everything else.
@@ -142,7 +145,10 @@ Antennen betyr mye mer enn programvaren. Dette er oppsettet radaren utvikles og 
 | Kabel / overgang | rett på pinnen | **N hann til SMA hann pigtail** til pinnen |
 | Filter | ingen | valgfritt FlightAware 1090 MHz-filter (hjelper hvis sterke mobil- eller TV-signaler er i nærheten) |
 | Datamaskin | Windows-PC med dump1090 | **Raspberry Pi 4 (DietPi + readsb) på loftet**, nær antennen; radarsiden kjører på en PC og leser fra Pi-en over nettverket |
-| Rekkevidde | ca. 160 km | ikke målt ennå, legges inn her |
+| Rekkevidde (siste 24 t) | ca. 160 km | **maks 449 km** (vest, 260°); vest/nordvest 400-450 km, sør 300-350 km, øst ca. 90 km, nordøst 55-75 km; **snitt 205 km** hele sirkelen rundt |
+| Trafikk | 2-12 meldinger/s, 1-4 fly | ca. 39 meldinger/s, 25 fly på 15 minutter |
+
+Målt 2026-12-30 fra mottakerens rekkeviddeomriss. Den nye antennen henger foreløpig i et vestvendt loftsvindu, og det forklarer den svake østsiden; takmontering bør jevne dette ut.
 
 Tips:
 - Monter antennen så høyt og fritt som mulig, loddrett, med fri sikt mot horisonten. Høyde slår nesten alt annet.
